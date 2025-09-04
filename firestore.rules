@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Reglas para usuarios - solo pueden acceder a su propio documento
+    match /usuarios/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null;
+    }
+    
+    // Reglas para eventos - profesores pueden crear/editar, estudiantes solo leer
+    match /eventos/{eventoId} {
+      allow read: if request.auth != null;
+      allow create, update, delete: if request.auth != null && 
+        (get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'profesor' ||
+         get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'admin');
+    }
+    
+    // Reglas para asistencias - solo el estudiante propietario y profesores
+    match /asistencias/{asistenciaId} {
+      allow read: if request.auth != null && 
+        (resource.data.estudianteId == request.auth.uid ||
+         get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'profesor' ||
+         get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'admin');
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null && 
+        (get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'profesor' ||
+         get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'admin');
+    }
+    
+    // Reglas para geofences - solo profesores y admin
+    match /geofences/{geofenceId} {
+      allow read: if request.auth != null;
+      allow create, update, delete: if request.auth != null && 
+        (get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'profesor' ||
+         get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'admin');
+    }
+    
+    // Reglas para ubicaciones en tiempo real - solo el usuario propietario
+    match /ubicaciones_tiempo_real/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if request.auth != null && 
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'profesor';
+    }
+    
+    // Reglas para notificaciones - solo el usuario propietario
+    match /notificaciones/{notifId} {
+      allow read, write: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null;
+    }
+  }
+}
